@@ -87,6 +87,9 @@ You do them in the proxy where they belong.  POWBlock accepts *data that the pro
 
 POWBlock features a custom async TCP engine that was designed from the ground up to have the minimum possible attack surface. On top of that it features HTTP/1.0-style short connections with no keepalives or multiplexing to exploit. The program includes integral client data and HTTP header sanitation, two rate limiters, multi-layer Slowloris defenses, adjustable connection caps, proxy-auth keys and PROXY v1 support for remote cluster deployments, anti-ASIC/GPU PoW cracker defenses, and advanced logging and status tracking options. Check out the TECHNICAL_README in the docs for the full details. POWBlock has been attacked by everything and the kitchen sink at one time or another, and the result is as secure as we could make it.
 
+**Q:**  *"I don't see it's challenge URL in the docs?":*
+
+That's because POWBlock is designed to be system agnostic, which also means *URL agnostic*.  POWBlock will happily serve challenge pages on whatever URL the client requested, and automatically.  It's another perk of serving as a backend microservice - other than basic sanitation and safety checking, POWBlock doesn't have to do anything to validate the URL.  It just sees a request, and answers with a challenge.  There is no "/.within/website" or "/.powblock-challenge/" type setup.  You do have the option to *create* one using your controller if you prefer a dedicated endpoint for some reason, but it is by no means required.
 
 **Q:**  *"Will you support NoJS users or use stronger POW tech like Argon2, etc?":*
 
