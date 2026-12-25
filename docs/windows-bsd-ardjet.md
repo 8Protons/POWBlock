@@ -84,5 +84,5 @@ Ardjet builds ship with different default settings:
 * **Benchmarks:** Do not expect Ardjet to match every Linux benchmark. Expect the same security model and the same controller logic with solid performance.
 * **Windows Logging:** Either use `-dump` or redirect `stderr` logging to a file to get useful logs—for example, using Windows Task Scheduler:
   ```bat
-  cmd.exe /c ""C:\Program Files\Powblock\powblock1812-WIN64.exe" -auth Fooauthkeybar123 -license 1234567 -debug > "C:\Program Files\(\Powblock\log.\)txt" 2>&1"
+  cmd.exe /c ""C:\Program Files\Powblock\powblock1812-WIN64.exe" -auth Fooauthkeybar123 -license 1234567 -debug > "C:\Program Files\Powblock\log.txt" 2>&1"
   ```
