@@ -1,120 +1,88 @@
-# POWBlock for Windows and BSD
-**(The "Ardjet" Series Releases)**
+# POWBlock for Windows, BSD, and Other Systems (The "Ardjet" Series Releases)
 
-Starting with the 1.8.10 release, we began keeping the Linux EPOLL master as the **Jehuty** series, and we started shipping separate portability builds under the **Ardjet** codename. 
+Starting with the `1.8.10` release, we began keeping the Linux `EPOLL` master as the **Jehuty** series, and we started shipping separate portability builds under the **Ardjet** codename. Ardjet is the same POWBlock logic and the same header-driven contract, rebuilt so operators can run it on Windows, BSD, and more without us having to maintain four radically different codebases by hand. Because of the universal nature of Cosmo C, what we call the "BSD" build is actually a universal binary for systems other than Windows.
 
-Ardjet shares the exact same POWBlock logic and header-driven contract, but it is rebuilt so operators can run it on Windows and BSD without us having to maintain four radically different codebases by hand.
+## `POLL` on the Ports
 
----
+The main Linux POWBlock release uses `EPOLL` because it's the fastest and most natural fit for the single-threaded client loop that we've used since version `1.2`, though it does have one system-level requirement in `glibc`. This `EPOLL` engine is the master reference build where new features and bugfixes go first, because we run it on our own production sites and have a front-row seat to its needs. It supports incredibly high speed and concurrency and gives Linux POWBlock the ability to punch very far above its weight in terms of client and attack load. We consider it the gold standard.
 
-## 🔌 POLL on the Ports
+Windows and the BSD family operating systems do not give you `EPOLL`, offering `WEPOLL` and `KQUEUE` respectively, which would require massive rewrites of our codebase to accommodate and maintain. For the Ardjet ports, we decided a better way was to switch the POWBlock event path to `POLL`. `POLL` is much older and serves as a "least common denominator" async connection syscall across every OS that we care about. It isn't as performant under high concurrency, but *POWBlock doesn't rely on concurrency for normal operations.* POWBlock talks to the proxy in HTTP/1.1, but its connection loop is actually based on the ancient HTTP/1.0 spec—clients connect, process, get a response, and are disconnected immediately so they never have a chance to pile up. Under its real-world workload (typical peaks on large sites are 5–30 concurrents, with the highest we've ever seen being 107 from a massive DDoS attack), `POLL` is more than good enough to run POWBlock even under moderate attack, and it keeps the ports easy to develop and work on.
 
-Linux POWBlock uses `EPOLL` because it is the fastest and most natural fit for the single-threaded client loop used since version 1.2. 
-* **The Reference Standard:** The `EPOLL` engine is the master reference build where new features and bugfixes go first. 
-* **Performance:** It supports incredibly high speed and concurrency, giving Linux POWBlock the ability to punch far above its weight under heavy client and attack loads.
+Ardjet was developed carefully to accommodate all three major OSs, just with different performance tradeoffs. BSD Ardjet will run perfectly on Linux, for example, but why would you take a hard cap of `1000` clients over the native Linux version's default `8192`? The answer might be because your system uses `MUSL` and not `glibc`, so the regular Linux POWBlock has issues for you. The Windows build is definitely the most constrained due to how Windows handles POSIX `POLL` in `WSAPOLL`, but the BSD build will happily run almost anywhere that's not Windows—`glibc` Linux like Debian, `MUSL` Linux like Alpine, any of the BSD OSs, and even macOS—and it will run on any of these on both `AMD64` *and* `ARM64` CPUs. Pretty cool, huh?
 
-Windows and the BSD family operating systems do not natively provide `EPOLL` (offering `WEPOLL` and `KQUEUE` instead). To avoid massive, high-maintenance code rewrites, the **Ardjet ports switch the POWBlock event path to `POLL`**.
+## Cosmo C and APE
 
-### Why POLL?
-* **Least Common Denominator:** `POLL` serves as a universal async connection syscall across every target OS.
-* **Workload-Appropriate:** While less performant under extreme concurrency, POWBlock's connection loop is based on the HTTP/1.0 spec (even though it speaks HTTP/1.1). Clients connect, process, receive a response, and disconnect within milliseconds.
-* **Real-World Ready:** Under actual workloads, `POLL` is more than sufficient to run POWBlock even under moderate attack while keeping the ports easy to develop.
+Ardjet builds are produced using Cosmopolitan Libc and the APE ("Actually Portable Executable") binary format. APE/Cosmo is an ingenious compiler system invented by Justin Tunney that envelops specially formatted C code in a compatibility wrapper with a built-in syscall translation and polyfill layer. To Linux or BSD, an APE looks and runs like a native binary, and to Windows 7 64-bit and newer, it looks and runs exactly like an `.exe` file. The APE wrapper is incredibly tiny and performant, meaning the raw code loses barely anything in terms of resources no matter which system it's running on. Even better, APEs configured for the same OS are portable between `AMD64` and `ARM64` architectures too.
 
-> 💡 **Rule of Thumb:** If you are on Linux, run **Jehuty**. If you are on BSD or Windows, run **Ardjet**.
+* Same challenge page rules, same control headers, same cookie contract
+* Same fixed buffers, rate tables, submission checks, security, and accounting
+* No OpenSSL or large runtimes, consistent with the POWBlock design philosophy
+* Same tiny size and hardware optimizations
+* Still zero dependencies
+* Ardjet is not a theorycraft build—we tested it under our prod network's full load before releasing it
 
----
+## Jehuty (`glibc` Linux) vs. Ardjet (Windows / BSD / Other)
 
-## 🚀 Cosmo C and APE
+### Event Loop
+* **Jehuty:** Uses `EPOLL` with `ONESHOT` rearming.
+* **Ardjet:** Uses a `POLL`-based loop with `ONESHOT` emulation.
 
-Ardjet builds are produced using **Cosmopolitan Libc** and the **APE (Actually Portable Executable)** binary format designed by Justine Tunney. 
+### Typical Artifact
+* **Jehuty:** A static Linux ELF.
+* **Ardjet:** An APE set up as a port-specific binary for Windows or BSD.
 
-This compiler system envelops specially formatted C code in a compatibility wrapper with a built-in syscall translation and polyfill layer:
-* **OS Portability:** To Linux or BSD, an APE looks and runs like a native binary. To Windows 7 (64-bit and newer), it executes exactly like an `.exe` file.
-* **Architecture Agnostic:** APEs configured for the same OS are portable between **AMD64** and **ARM64** architectures.
-* **Ultra-Lightweight:** The wrapper is incredibly tiny. The raw code loses barely any resources regardless of the host system.
-
-### Core Architecture Highlights
-* Same challenge page rules, same control headers, and same cookie contract.
-* Same fixed buffers, rate tables, submission checks, security, and accounting.
-* **Zero Dependencies:** No OpenSSL or large runtimes required, keeping with the core POWBlock design philosophy.
-* Not theorycraft - Ardjet was production tested under our full network load prior to public release.
-
----
-
-## 📊 Jehuty (Linux) vs. Ardjet (Windows / BSD)
-
-| Feature | Jehuty (Linux) | Ardjet (Windows / BSD) |
-| :--- | :--- | :--- |
-| **Event Loop** | `EPOLL` with `ONESHOT` rearming | `POLL`-based loop with `ONESHOT` emulation |
-| **Typical Artifact** | Static Linux ELF | APE configured as a port-specific binary |
-| **Max Connections** | Unlimited / High | **BSD:** Capped at `1000`<br>**Windows:** Capped at `63` |
-| **Limiter Hash Table** | Full Size | **BSD:** Half-sized (`262144` slots) for NetBSD |
-
-### Ardjet-Specific Defaults & Optimizations
-* **Windows Connection Constraints:** `MAXCONNS` is capped at 63 due to Windows kernel socket limitations (1 FD tracking 63 clients = the kernel's cap of 64).
-* **BSD Connection Constraints:** `MAXCONNS` is capped at 1000 to accommodate `POLL` and default BSD file descriptor limits.
-* **FreeBSD Scaling:** Uses OS detection to enable kernel load-balanced sockets (`SO_REUSEPORT_LB`) for Linux-style linear scaling (FreeBSD 12+ only).
-* **Idle Mitigation:** The Windows build forces a `sleep(1)` when the socket is idle to prevent bugs in `WSAPOLL` from spinning the CPU.
-* **Tightened Slowloris Protection:** Features faster timeouts/sweeps (15s) and tighter trickle detection to protect against attackers exploiting lower connection caps.
-* **Failguards:** Features additional error logging and client side errors (`HTTP 503`) to warn if the system is nearing overload capacity.
-* **Dual-Stack Listen:** Dual-stack is enabled (`AF_INET6 + IPV6_V6ONLY=0`) so IPv4 works out of the box on BSD defaults.
-
----
-
-## 🛠️ Configuration & Service Management
+### Default Settings & Behavior
+Ardjet builds ship with different default settings:
+* **BSD `MAXCONNS`:** Capped at `1000` to accommodate `POLL` and BSD default file descriptor limits.
+* **Windows `MAXCONNS`:** Capped at `63` to accommodate Windows kernel socket limitations (1 FD tracking 63 clients = the kernel's cap of 64).
+* **Limiter Hash Table (BSD):** Half-sized (`262144` slots) to accommodate NetBSD and small ARM systems like Raspberry Pi servers.
+* **Socket Scaling (BSD):** Uses OS detection to enable kernel load-balanced sockets for Linux-style linear scaling (FreeBSD 12+ only; others default to `SO_REUSEPORT` like Jehuty).
+* **OS Tweaks:** Both builds incorporate minor OS-specific performance tweaks to get the most out of what we have.
+* **Slowloris Protections:** Both builds ship with much tighter Slowloris protections, including faster timeouts and sweeps (`15s`) and tighter trickle detection to guard against an attacker exploiting the lower connection caps.
+* **Error Logging:** Both builds add additional error logging and client errors (`HTTP 503`) to warn if close to overload. Normal client load even on large websites rarely exceeds single-digit concurrents, so this is generally adequate.
+* **Dual-Stack Listen:** Uses `AF_INET6` + `IPV6_V6ONLY=0` so IPv4 should work on BSD defaults.
+* **Idle CPU Protection (Windows):** Forces a `sleep(1)` when the socket is idle to prevent `WSAPOLL` from spinning the CPU.
 
 ### Paths and `-cpage`
-On Windows, pass an explicit `-cpage` path if Windows Defender complains about access permissions. Remember to configure the **"Start in:"** directory if launching via Task Scheduler.
+* **Windows:** Pass an explicit `-cpage` path if Defender complains about access, and don't forget to set up the `"Start in:"` directory if using Task Scheduler.
+* **Linux:** The user who runs the POWBlock process must have a proper `/home` directory to hold the APE's tmpfile.
+* **BSD:** Nothing special is required.
 
-### Signals & Process Supervisors
-* **Windows:** Typically run as a console process or wrapped inside an OS service wrapper. 
-* **BSD:** Integrates seamlessly into `rc` or your preferred supervisor system.
-* **Logs:** `Fail2ban` style `DROP` log lines remain on `stderr` where the host OS supports it.
+### Signals and Service Management
+* APE binaries run in the console/shell due to how they have to be read and validated by the OS. Invoke your shell to run them.
+* Windows Ardjet is typically run as a console process or in Task Scheduler via a `cmd.exe` invocation.
+* BSD Ardjet fits `rc` or your preferred supervisor, or `systemd` on Linux via `/bin/bash`.
+* Fail2ban-style `DROP` log lines remain on `stderr` where the OS supports that pattern.
+* If you don't want to call the shell, you can run the program once with the `--assimilate` flag before first use to lock it in to your OS and CPU type.
+  * *Note:* It will lose all portability this way, but in return it will run natively on your system without the shell or any other workarounds.
+  * This may trip antivirus warnings the first time because `--assimilate` causes the binary to modify itself.
+* On Windows, either redirect logging in your run command to get useful logs, or run the program with the `-dump` arg and set up a path and permissions to a logfile.
 
-### The `--assimilate` Flag
-Your service manager (Task Scheduler, rc, etc.) will likely require a shell invocation in the execution command to start the program. To bypass this, you can execute the binary once with the `--assimilate` flag:
+## What Stays Identical
 
-```bash
-./powblock1811 --assimilate
-```
-
-⚠️ **Important Note:** This locks the binary specifically to your local OS and CPU type. It will **lose all portability benefits**, but it will run completely natively without needing shell workarounds. This may trip antivirus warnings on execution because the binary modifies its own code.
-
----
-
-## 🔄 Core Matrix Comparison
-
-### What Stays Identical
-* Header controlled challenge and verification
+* Header-controlled challenge and verify
 * `POW_TOKEN` / `POW_ID` cookie contract
-* All internal system and security logic
-* Challenge page specifications
-* Firewall and proxy trust model (**POWBlock must never be exposed publicly**)
+* System logic, inside and out
+* All basic security features
+* Challenge page specs
+* Firewall and proxy trust model (POWBlock must not be public)
 
-### What Is Not Identical
-* Event notification API (`EPOLL` vs `POLL`)
-* Binary formatting and process initialization steps
-* OS path conventions, defaults, and maximum concurrent connections
-* Service management examples (e.g., `systemd` templates remain Linux-only)
-* Logging pipelines (logging must be manually redirected, especially on Windows)
+## What Is Not Identical
 
----
+* Event notification API (`EPOLL` vs. `POLL`)
+* Binary format and how you start the process
+* Some OS defaults, path conventions, and concurrent connection comfort zones
+* Service management examples in this manual (`systemd` templates are `glibc` Linux only, for example)
+* Logging, especially on Windows
 
-## 📖 Operational Guidance
+## Troubleshooting / Gotchas
 
-* **Production Linux:** Use the **Jehuty** static binary with `EPOLL` via `systemd`. Firewall to localhost or your proxy only.
-* **Windows or BSD:** Use the **Ardjet** build with `POLL`. Confirm your `-cpage` and listen ports, and keep POWBlock off the public network.
-* **Performance Expectations:** Do not expect Ardjet to match every Linux benchmark. It provides the same security model and controller logic with solid, platform-appropriate performance.
-* **Scaling on Windows:** Windows native port reuse is weak. To scale, you must run multiple POWBlock instances on **different ports** and put them behind a load balancer.
-* **Scaling on BSD:** FreeBSD 12+ scales via `SO_REUSEPORT_LB` (ensure you tune your kernel's global `maxfiles` limit). Other BSDs must scale manually using a load balancer on different ports.
-
-### Recommended Windows Logging Setup
-To capture useful logs on Windows, explicitly redirect `stderr` to a file. Here is an example execution string tailored for **Windows Task Scheduler**:
-
-```cmd
-cmd.exe /c ""C:\Program Files\Powblock\powblock1811-WIN64.exe" -auth Fooauthkeybar123 -license 1234567 -debug > "C:\Program Files\Powblock\log.txt" 2>&1"
-```
-
-***
-
-*A fun quirk of APE is that the Windows build is technically a true universal binary. Linux/BSD/Windows on AMD or ARM—just drop it down and run it in your console for a quick test drive!*
+* **Windows Versions:** Windows OS prior to Win10 v2004 had bugs in its `WSAPOLL` implementation. POWBlock mitigates and logs these, but prefer late Win10 or Win11.
+* **Windows Defender & `--assimilate`:** Using `--assimilate` on Windows might see Defender quarantine the whole binary, thinking it's a virus, if you don't exempt it first.
+* **Linux User Directory:** If you use Ardjet on Linux with our suggested `powblock` user, the program will fail if it lacks a `/home` directory. Create a basic one with proper permissions.
+* **Multi-Core Scaling:** Scaling only works out of the box on FreeBSD 12+ and Linux. Other OSs will need a load balancer and POWBlock instances on different ports.
+* **Benchmarks:** Do not expect Ardjet to match every Linux benchmark. Expect the same security model and the same controller logic with solid performance.
+* **Windows Logging:** Either use `-dump` or redirect `stderr` logging to a file to get useful logs—for example, using Windows Task Scheduler:
+  ```bat
+  cmd.exe /c ""C:\Program Files\Powblock\powblock1812-WIN64.exe" -auth Fooauthkeybar123 -license 1234567 -debug > "C:\Program Files\(\Powblock\log.\)txt" 2>&1"
+  ```
