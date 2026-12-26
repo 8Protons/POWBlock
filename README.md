@@ -103,7 +103,7 @@ Layer 7 DDoS, AKA "request flood DDoS", yes.  Such attacks hammer your server by
 
 Yup!  POWBlock broadly has two ways to scale:  Locally behind the proxy, or remotely in what we call a "powbox" configuration. Local scaling is super easy - you literally just run more POWBlocks and let them share the port. The Linux kernel will distribute client load across them fairly evenly, and you multiply your POW capacity times the number of POWBlocks you run. A "powbox" is a big dedicated server running multiple POWBlocks on different ports and protected behind a load balancer like Haproxy. These leave a couple CPU cores free to run the OS and load balancer, and dedicate the rest to POWBlocks - one per core. You can have any number of remote proxies dialing into such a server - or even make multiple powboxes and put *those* behind a big load balancer and serve the biggest network you can imagine.
 
-**Q:**  *"What's the deal with Ardjet being 'Universal'?":*
+**Q:**  *"What's the deal with Ardjet being 'universal'?":*
 
 Ardjet was developed carefully to accommodate all three major OSs, just with different performance tradeoffs.  BSD Ardjet will run perfectly on Linux, for example, but why would you take a hard cap of 1000 clients over the native Linux version's default 8192?  The answer might be because your system uses MUSL and not glibc, so the regular Linux POWBlock has issues for you.  The Windows build is definitely the most constrained due to how Windows handles POSIX POLL in WSAPOLL, but the BSD build will happily run almost anywhere that's not Windows - glibc Linux like Debian, MUSL Linux like Alpine, any of the BSD OSs, and even MacOS, and it will run on any of these on both AMD64 *and* ARM64 CPUs.  Pretty cool, huh?
 
