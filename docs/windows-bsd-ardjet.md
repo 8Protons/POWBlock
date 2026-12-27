@@ -46,7 +46,7 @@ Ardjet builds ship with different default settings:
 ### Paths and `-cpage`
 * **Windows:** Pass an explicit `-cpage` path if Defender complains about access, and don't forget to set up the `"Start in:"` directory if using Task Scheduler.
 * **Linux:** The user who runs the POWBlock process must have a proper `/home` directory to hold the APE's tmpfile.
-* **BSD:** Nothing special is required.
+* **BSD:** The same as Linux, the user needs a home directory.
 
 ### Signals and Service Management
 * APE binaries run in the console/shell due to how they have to be read and validated by the OS. Invoke your shell to run them.
