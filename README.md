@@ -4,6 +4,8 @@
 
 <sub>*"it seems to work flawlessly so far, and the design is perfect for our edge set up."* - A site with >30 million monthly users</sub>
 
+<sub>*"Powblock is way better than the Anubis setup that we ran last year. I mean the performance difference is unreal."* - A forum with ~11,000 members</sub>
+
 =============
 
 ![Introduction](https://github.com/8Protons/POWBlock/blob/main/docs/powblocklogo.png)
